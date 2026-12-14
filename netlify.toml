@@ -1,0 +1,9 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# Netlify Functions v2 declare their own routes via `export const config = { path }`,
+# so no redirects are needed. Each function under netlify/functions maps to /api/<name>.

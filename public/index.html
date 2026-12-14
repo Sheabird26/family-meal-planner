@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Family Meal Planner</title>
+<meta name="claude:search" content="A shared weekly family meal planner and grocery list. Pick dinners from a dish library, avoid repeating recent meals, auto-build a department-ordered grocery list, and push it to a Skylight calendar." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Family Meal Planner — warm kitchen tool. Sage-white paper, deep spruce accent,
+     honey for "easy", semantic amber/red for rotation + pasta warnings.
+     Layout: top tab bar, single-column working panels, cards & rows. */
+  :root {
+    --bg: #f4f6f2;
+    --surface: #ffffff;
+    --surface-2: #eef1ea;
+    --ink: #1f2a24;
+    --ink-soft: #52605a;
+    --line: #dce2d8;
+    --accent: #1f5c47;
+    --accent-soft: #e4efe8;
+    --accent-ink: #14402f;
+    --honey: #b7791f;
+    --honey-soft: #fbf0db;
+    --warn: #b45309;
+    --warn-soft: #fdf1e3;
+    --danger: #b3261e;
+    --danger-soft: #fbe9e7;
+    --radius: 14px;
+    --radius-sm: 9px;
+    --shadow: 0 1px 2px rgba(31,42,36,.06), 0 6px 18px rgba(31,42,36,.06);
+    --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+    --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #141814;
+      --surface: #1d231e;
+      --surface-2: #262d26;
+      --ink: #e8ede7;
+      --ink-soft: #9fb0a5;
+      --line: #313a31;
+      --accent: #6cc19d;
+      --accent-soft: #223029;
+      --accent-ink: #bfe6d3;
+      --honey: #e0a94a;
+      --honey-soft: #322913;
+      --warn: #e8a35c;
+      --warn-soft: #332414;
+      --danger: #f1897f;
+      --danger-soft: #35201e;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #141814;
+    --surface: #1d231e;
+    --surface-2: #262d26;
+    --ink: #e8ede7;
+    --ink-soft: #9fb0a5;
+    --line: #313a31;
+    --accent: #6cc19d;
+    --accent-soft: #223029;
+    --accent-ink: #bfe6d3;
+    --honey: #e0a94a;
+    --honey-soft: #322913;
+    --warn: #e8a35c;
+    --warn-soft: #332414;
+    --danger: #f1897f;
+    --danger-soft: #35201e;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+  button { font-family: inherit; font-size: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  /* ---- Header + tabs ---- */
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar {
+    max-width: 880px; margin: 0 auto; padding: 14px 16px 0;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .brandrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand h1 { font-size: 22px; }
+  .brand .leaf { font-family: var(--font-display); color: var(--accent); font-size: 22px; }
+  .weeklbl { color: var(--ink-soft); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .syncpill { font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; padding: 2px 8px; border-radius: 20px; background: var(--surface-2); color: var(--ink-soft); white-space: nowrap; }
+  .syncpill.ok { background: var(--accent-soft); color: var(--accent-ink); }
+  .syncpill.warn { background: var(--warn-soft); color: var(--warn); }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    appearance: none; border: none; background: none; color: var(--ink-soft);
+    padding: 10px 14px 12px; font-weight: 600; font-size: 15px; white-space: nowrap;
+    border-bottom: 2.5px solid transparent; margin-bottom: -1px;
+  }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab .count { color: var(--ink-soft); font-weight: 500; font-size: 13px; }
+
+  main { max-width: 880px; margin: 0 auto; padding: 20px 16px 72px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .panel-head h2 { font-size: 20px; }
+  .panel-head .sub { color: var(--ink-soft); font-size: 14px; margin-top: 2px; }
+
+  /* ---- Buttons ---- */
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    padding: 9px 14px; border-radius: var(--radius-sm); font-weight: 600; font-size: 14px;
+    display: inline-flex; align-items: center; gap: 7px; transition: background .12s, border-color .12s;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0e1a14; } }
+  :root[data-theme="dark"] .btn.primary { color: #0e1a14; }
+  .btn.primary:hover { filter: brightness(1.05); }
+  .btn.ghost { background: none; border-color: transparent; color: var(--accent); padding-left: 8px; padding-right: 8px; }
+  .btn.ghost:hover { background: var(--accent-soft); }
+  .btn.sm { padding: 6px 10px; font-size: 13px; }
+  .btn.danger { color: var(--danger); }
+  .btn.danger:hover { background: var(--danger-soft); }
+
+  /* ---- Cards / rows ---- */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+
+  /* ---- Plan view ---- */
+  .nightlist { display: flex; flex-direction: column; gap: 10px; }
+  .night {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; box-shadow: var(--shadow);
+  }
+  .night.off { opacity: .72; }
+  .night-top { display: flex; align-items: center; gap: 12px; }
+  .night-day { width: 92px; flex: none; }
+  .night-day .dow { font-weight: 700; }
+  .night-day .date { color: var(--ink-soft); font-size: 13px; }
+  .night-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .night-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  select, input[type="text"], textarea {
+    font-family: inherit; font-size: 15px; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 11px; width: 100%;
+  }
+  select:disabled { opacity: .5; }
+  .dishsel { flex: 1; min-width: 0; }
+  .toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink-soft); font-weight: 500; white-space: nowrap; user-select: none; }
+  .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+  .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px; }
+  .tag.easy { background: var(--honey-soft); color: var(--honey); }
+  .tag.pasta { background: var(--accent-soft); color: var(--accent-ink); }
+  .tag.fav { background: var(--danger-soft); color: var(--danger); }
+  .flag { font-size: 13px; padding: 7px 10px; border-radius: var(--radius-sm); display: flex; gap: 7px; align-items: flex-start; }
+  .flag.warn { background: var(--warn-soft); color: var(--warn); }
+  .flag.pasta { background: var(--accent-soft); color: var(--accent-ink); }
+  .flag b { font-weight: 700; }
+
+  .special-note { color: var(--honey); font-weight: 600; font-size: 14px; }
+  .newmeal { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .newmeal input { flex:1; min-width:180px; }
+  .wx { color: var(--ink-soft); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* ---- Meals view ---- */
+  .catblock { margin-bottom: 20px; }
+  .catblock h3 { font-size: 16px; color: var(--accent); margin-bottom: 8px; display: flex; align-items: baseline; gap: 8px; }
+  .catblock h3 .n { font-family: var(--font-body); font-size: 13px; color: var(--ink-soft); font-weight: 600; }
+  .dishrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); margin-bottom: 6px; }
+  .dishrow .star { appearance: none; border: none; background: none; font-size: 18px; line-height: 1; color: var(--line); padding: 2px; flex: none; }
+  .dishrow .star.on { color: var(--danger); }
+  .dishrow .dname { font-weight: 600; flex: 1; min-width: 0; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .dishrow .dmeta { color: var(--ink-soft); font-size: 13px; }
+  .ingredit { margin: -2px 0 8px; border: 1px solid var(--line); border-top: none; border-radius: 0 0 var(--radius-sm) var(--radius-sm); background: var(--surface-2); padding: 12px; }
+  .ingredit .ing { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .ingredit .ing input.i-name { flex: 2; }
+  .ingredit .ing input.i-qty { flex: 1; min-width: 70px; }
+  .ingredit .x { flex: none; }
+
+  /* ---- Staples ---- */
+  .staprow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); margin-bottom: 6px; }
+  .staprow input.s-on { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+  .staprow .s-name { flex: 2; }
+  .staprow .s-qty { flex: none; width: 92px; }
+
+  /* ---- Grocery ---- */
+  .groc-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  .groc-count { color: var(--ink-soft); font-size: 14px; font-weight: 500; }
+  .grocsec { margin-bottom: 18px; }
+  .grocsec h3 { font-size: 15px; margin-bottom: 8px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .05em; font-family: var(--font-body); font-weight: 700; }
+  .grocitem { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .grocitem:last-child { border-bottom: none; }
+  .grocitem input { width: 19px; height: 19px; accent-color: var(--accent); flex: none; }
+  .grocitem .gi-main { flex: 1; min-width: 0; }
+  .grocitem .gi-name { font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .dept-chip { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent-soft); padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+  .grocitem .gi-src { color: var(--ink-soft); font-size: 12.5px; }
+  .grocitem .gi-right { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex: none; }
+  .grocitem .gi-qty { color: var(--ink-soft); font-size: 13.5px; white-space: nowrap; }
+  .grocitem .gi-price { color: var(--accent); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .grocitem.have { opacity: .45; }
+  .grocitem.have .gi-name { text-decoration: line-through; }
+
+  .empty { color: var(--ink-soft); text-align: center; padding: 34px 16px; font-size: 15px; }
+  .empty .big { font-family: var(--font-display); font-size: 18px; color: var(--ink); display: block; margin-bottom: 4px; }
+
+  .addbar { display: flex; gap: 8px; margin-top: 10px; }
+  .addbar input { flex: 1; }
+
+  .hint { color: var(--ink-soft); font-size: 13.5px; margin-top: 10px; }
+
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 22px; font-weight: 600; font-size: 14px;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; box-shadow: var(--shadow);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 560px) {
+    .night-top { flex-wrap: wrap; }
+    .night-day { width: 100%; display: flex; align-items: baseline; gap: 8px; }
+    .dishrow .dmeta { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brandrow">
+      <div class="brand"><span class="leaf">✶</span><h1>Family Meal Planner</h1></div>
+      <div class="weeklbl"><span id="weeklbl"></span> <span id="syncpill" class="syncpill"></span></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" data-view="plan" aria-selected="true">This week</button>
+      <button class="tab" role="tab" data-view="meals">Meals <span class="count" id="mealcount"></span></button>
+      <button class="tab" role="tab" data-view="staples">Staples</button>
+      <button class="tab" role="tab" data-view="grocery">Grocery list</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- PLAN -->
+  <section class="view active" id="view-plan" role="tabpanel">
+    <div class="panel-head">
+      <div>
+        <h2>Dinners this week</h2>
+        <div class="sub">Pick a meal per night — or type your own and it's saved to your Meals library.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn" id="suggestWeek">Suggest the week</button>
+        <button class="btn primary" id="pushMeals">Save menu to Skylight</button>
+        <button class="btn" id="clearWeek">Clear week</button>
+        <button class="btn" id="finalizeWeek">Log week &amp; start next</button>
+      </div>
+    </div>
+    <div class="nightlist" id="nightlist"></div>
+    <p class="hint" id="planhint"></p>
+  </section>
+
+  <!-- MEALS -->
+  <section class="view" id="view-meals" role="tabpanel">
+    <div class="panel-head">
+      <div>
+        <h2>Meal library</h2>
+        <div class="sub">Type a dish and Claude fills its ingredients. Tap any dish to edit. Star the kid-approved ones.</div>
+      </div>
+    </div>
+    <div class="addbar">
+      <input type="text" id="newDishName" placeholder="Add a dish, or paste a recipe link" />
+      <button class="btn primary" id="addDishBtn">Add &amp; fill ✨</button>
+    </div>
+    <div id="mealsbody" style="margin-top:14px;"></div>
+  </section>
+
+  <!-- STAPLES -->
+  <section class="view" id="view-staples" role="tabpanel">
+    <div class="panel-head">
+      <div>
+        <h2>Weekly staples</h2>
+        <div class="sub">These ride onto every grocery list automatically. Untick any you're skipping this week.</div>
+      </div>
+    </div>
+    <div id="staplesbody"></div>
+    <div class="addbar">
+      <input type="text" id="newStapleName" placeholder="Add a staple (e.g. Bananas)" />
+      <input type="text" id="newStapleQty" placeholder="Qty" style="flex:none;width:90px;" />
+      <button class="btn" id="addStaple">Add</button>
+    </div>
+  </section>
+
+  <!-- GROCERY -->
+  <section class="view" id="view-grocery" role="tabpanel">
+    <div class="panel-head">
+      <div>
+        <h2>Grocery list</h2>
+        <div class="sub">Everything's checked to buy by default — uncheck anything you already have, then push.</div>
+      </div>
+    </div>
+    <div class="groc-actions">
+      <label style="font-weight:600;font-size:14px;color:var(--ink-soft);display:inline-flex;align-items:center;gap:8px;">Store
+        <select id="storeSel" style="flex:none;width:auto;"></select>
+      </label>
+      <button class="btn primary" id="pushSkylight">Push to Skylight</button>
+      <button class="btn" id="copyList">Copy list</button>
+      <span class="groc-count" id="grocCount"></span>
+    </div>
+    <div id="grocerybody"></div>
+    <div class="addbar">
+      <input type="text" id="newExtra" placeholder="Add an extra (e.g. Coffee, paper towels)" />
+      <button class="btn" id="addExtra">Add</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============================ seed data ============================ */
+const CATS = ["Chicken", "Beef / Turkey", "Pasta / Italian", "Salads / Bowls", "Other"];
+
+// Each dish: standard ingredients for a family of four (2 adults, 2 young kids).
+// These are best-guess defaults — edit any dish to match how you actually make it.
+function D(id, name, cat, flags, ing){ return {id, name, cat, pasta:!!flags.pasta, easy:!!flags.easy, fav:!!flags.fav, ing}; }
+function I(item, qty){ return {item, qty}; }
+
+const SEED_DISHES = [
+  // Chicken
+  D("crunchy-tacos","Crunchy chicken tacos","Chicken",{easy:true,fav:true},[I("Chicken breast","1.5 lb"),I("Hard taco shells","1 box"),I("Mexican shredded cheese","1 bag"),I("Lettuce","1 head"),I("Sour cream","1"),I("Salsa","1 jar"),I("Taco seasoning","1 packet")]),
+  D("pot-pie","Chicken pot pie","Chicken",{},[I("Chicken breast","1.5 lb"),I("Pie crusts","2"),I("Frozen peas & carrots","1 bag"),I("Cream of chicken soup","1 can"),I("Chicken broth","1"),I("Butter","1 stick"),I("Onion","1")]),
+  D("enchiladas","Chicken enchiladas","Chicken",{},[I("Chicken breast","1.5 lb"),I("Flour tortillas","1 pack"),I("Enchilada sauce","1 can"),I("Mexican shredded cheese","1 bag"),I("Onion","1"),I("Sour cream","1")]),
+  D("chicken-chili","Chicken chili","Chicken",{easy:true},[I("Ground chicken","1.5 lb"),I("Kidney beans","2 cans"),I("Diced tomatoes","2 cans"),I("Chili seasoning","1 packet"),I("Onion","1"),I("Corn","1 can")]),
+  D("spatchcock","Spatchcock chicken","Chicken",{},[I("Whole chicken","~4 lb"),I("Lemon","1"),I("Garlic","1 head"),I("Rosemary","1"),I("Baby potatoes","2 lb"),I("Olive oil","1")]),
+  D("creamy-lemon","Creamy lemon chicken","Chicken",{},[I("Chicken breast","1.5 lb"),I("Heavy cream","1"),I("Lemon","2"),I("Garlic","1 head"),I("Parmesan","1"),I("Spinach","1 bag"),I("Chicken broth","1")]),
+  D("piccata","Chicken piccata","Chicken",{},[I("Chicken cutlets","1.5 lb"),I("Capers","1 jar"),I("Lemon","2"),I("Chicken broth","1"),I("Butter","1 stick"),I("Flour","1"),I("Parsley","1")]),
+  D("cordon-bleu","Chicken cordon bleu","Chicken",{},[I("Chicken breast","4"),I("Deli ham","1/2 lb"),I("Swiss cheese","1 pack"),I("Breadcrumbs","1"),I("Dijon mustard","1"),I("Butter","1 stick")]),
+  D("thighs-lemon","Chicken thighs, potatoes & lemon","Chicken",{easy:true},[I("Chicken thighs","2 lb"),I("Baby potatoes","2 lb"),I("Lemon","2"),I("Garlic","1 head"),I("Rosemary","1"),I("Olive oil","1")]),
+  D("tikka","Chicken tikka masala","Chicken",{},[I("Chicken breast","1.5 lb"),I("Tikka masala sauce","1 jar"),I("Plain yogurt","1"),I("Basmati rice","1"),I("Onion","1"),I("Garlic","1 head"),I("Ginger","1")]),
+  D("buffalo-cass","Buffalo chicken casserole","Chicken",{easy:true},[I("Chicken breast","1.5 lb"),I("Buffalo sauce","1"),I("Cream cheese","1"),I("Shredded cheddar","1"),I("Pasta or rice","1"),I("Ranch","1")]),
+  D("caesar-tacos","Chicken Caesar tacos","Chicken",{easy:true,fav:true},[I("Chicken breast","1.5 lb"),I("Flour tortillas","1 pack"),I("Romaine","1"),I("Caesar dressing","1"),I("Parmesan","1"),I("Croutons","1")]),
+  D("fajitas","Fajitas","Chicken",{easy:true,fav:true},[I("Chicken breast","1.5 lb"),I("Bell peppers","3"),I("Onion","1"),I("Flour tortillas","1 pack"),I("Fajita seasoning","1 packet"),I("Mexican shredded cheese","1 bag"),I("Sour cream","1")]),
+  D("pesto-pasta","Chicken pesto pasta","Chicken",{pasta:true,easy:true},[I("Chicken breast","1.5 lb"),I("Pasta","1 box"),I("Pesto","1 jar"),I("Cherry tomatoes","1"),I("Parmesan","1"),I("Spinach","1 bag")]),
+  D("pesto-bake","Pesto chicken bake","Chicken",{easy:true},[I("Chicken breast","1.5 lb"),I("Pesto","1 jar"),I("Mozzarella","1"),I("Cherry tomatoes","1"),I("Parmesan","1")]),
+  D("roast-chicken","Roast chicken","Chicken",{easy:true},[I("Whole chicken","~4 lb"),I("Carrots","1 lb"),I("Baby potatoes","2 lb"),I("Onion","1"),I("Garlic","1 head"),I("Rosemary","1"),I("Olive oil","1")]),
+  // Beef / Turkey
+  D("bison-burgers","Bison burgers","Beef / Turkey",{easy:true},[I("Ground bison","1.5 lb"),I("Burger buns","1 pack"),I("Cheese slices","1"),I("Lettuce","1"),I("Tomato","2"),I("Onion","1"),I("Pickles","1")]),
+  D("burgers","Burgers","Beef / Turkey",{easy:true,fav:true},[I("Ground beef","1.5 lb"),I("Burger buns","1 pack"),I("Cheese slices","1"),I("Lettuce","1"),I("Tomato","2"),I("Onion","1"),I("Ketchup / mustard","1")]),
+  D("pot-roast","Pot roast","Beef / Turkey",{},[I("Chuck roast","3 lb"),I("Carrots","1 lb"),I("Baby potatoes","2 lb"),I("Onion","1"),I("Beef broth","2"),I("Tomato paste","1 can")]),
+  D("steak-tips","Steak tips","Beef / Turkey",{easy:true,fav:true},[I("Marinated steak tips","2 lb"),I("Baby potatoes","2 lb"),I("Salad greens","1 bag")]),
+  D("losh","Lo'sh & church sauce","Beef / Turkey",{},[I("Ground beef or lamb","1.5 lb"),I("Pita bread","1 pack"),I("Onion","1"),I("Parsley","1"),I("Tomato","2"),I("Tahini or yogurt","1")]),
+  D("stuffed-peppers","Stuffed peppers","Beef / Turkey",{},[I("Bell peppers","4"),I("Ground turkey","1 lb"),I("Rice","1"),I("Diced tomatoes","1 can"),I("Shredded cheese","1"),I("Onion","1")]),
+  // Pasta / Italian
+  D("lasagna","Lasagna","Pasta / Italian",{pasta:true},[I("Lasagna noodles","1 box"),I("Ground beef","1 lb"),I("Ricotta","1"),I("Mozzarella","1"),I("Parmesan","1"),I("Marinara","2 jars"),I("Egg","1")]),
+  D("baked-ziti","Baked ziti","Pasta / Italian",{pasta:true,easy:true},[I("Ziti","1 box"),I("Marinara","2 jars"),I("Ricotta","1"),I("Mozzarella","1"),I("Ground beef","1 lb"),I("Parmesan","1")]),
+  D("arancini","Arancini casserole","Pasta / Italian",{pasta:true},[I("Arborio rice","1"),I("Mozzarella","1"),I("Marinara","1 jar"),I("Breadcrumbs","1"),I("Parmesan","1"),I("Egg","2")]),
+  D("sausage-peas","Sausage, peas & pasta","Pasta / Italian",{pasta:true,easy:true},[I("Italian sausage","1 lb"),I("Pasta","1 box"),I("Frozen peas","1 bag"),I("Heavy cream","1"),I("Garlic","1 head"),I("Onion","1"),I("Parmesan","1")]),
+  D("stuffed-shells","Stuffed shells","Pasta / Italian",{pasta:true},[I("Jumbo shells","1 box"),I("Ricotta","1"),I("Mozzarella","1"),I("Parmesan","1"),I("Marinara","2 jars"),I("Spinach","1 bag"),I("Egg","1")]),
+  D("spaghetti-mb","Spaghetti & meatballs","Pasta / Italian",{pasta:true,easy:true,fav:true},[I("Spaghetti","1 box"),I("Meatballs","1 lb or frozen"),I("Marinara","2 jars"),I("Parmesan","1")]),
+  D("ziti-broccoli","Chicken ziti broccoli","Pasta / Italian",{pasta:true,easy:true},[I("Ziti","1 box"),I("Chicken breast","1.5 lb"),I("Broccoli","1"),I("Garlic","1 head"),I("Olive oil or alfredo","1"),I("Parmesan","1")]),
+  // Salads / Bowls
+  D("kale-sweetpot","Kale salad — sweet potato & chicken thighs","Salads / Bowls",{easy:true},[I("Kale","1 bunch"),I("Sweet potatoes","2"),I("Chicken thighs","1.5 lb"),I("Feta","1"),I("Vinaigrette","1"),I("Pepitas or nuts","1")]),
+  D("kale-steak","Kale salad — steak tips","Salads / Bowls",{easy:true},[I("Kale","1 bunch"),I("Steak tips","1.5 lb"),I("Parmesan","1"),I("Vinaigrette","1"),I("Croutons","1")]),
+  D("greek-bowls","Greek bowls","Salads / Bowls",{easy:true},[I("Chicken or ground turkey","1.5 lb"),I("Rice or quinoa","1"),I("Cucumber","2"),I("Tomato","2"),I("Feta","1"),I("Tzatziki","1"),I("Red onion","1"),I("Olives","1")]),
+  D("fiesta-lime","Fiesta lime rice with ground turkey","Salads / Bowls",{easy:true},[I("Ground turkey","1.5 lb"),I("Rice","1"),I("Black beans","1 can"),I("Corn","1 can"),I("Lime","2"),I("Mexican shredded cheese","1 bag"),I("Salsa","1 jar")]),
+  // Other
+  D("ravioli","Ravioli","Other",{pasta:true,easy:true,fav:true},[I("Ravioli","1 pack"),I("Marinara","1 jar"),I("Parmesan","1")]),
+];
+
+const SEED_STAPLES = [
+  {id:"st-yogurt", name:"Vanilla yogurt", qty:"4", on:true},
+  {id:"st-danimals", name:"Kids' yogurt smoothies", qty:"1 (18-pk)", on:true},
+  {id:"st-pouches", name:"Tommy pouches", qty:"1", on:true},
+  {id:"st-milk", name:"Organic whole milk", qty:"2 half-gal", on:true},
+  {id:"st-eggs", name:"Eggs", qty:"1 dozen", on:true},
+];
+
+// Brand defaults — a generic name maps to the brand this house actually buys.
+const BRAND_MAP = {
+  "vanilla yogurt":"Siggi's",
+  "kids' yogurt smoothies":"Danimals",
+  "yogurt smoothies":"Danimals",
+  "tommy pouches":"Once Upon a Farm",
+  "mexican shredded cheese":"MB Four Mexican",
+  "chocolate milk":"Fairlife",
+  "cooking spray":"PAM",
+  "kids' granola bars":"Clif Zbars",
+  "crackers":"Cheez-Its",
+  "tomato paste":"Contadina",
+};
+
+// Rotation history — most recent week first. Used to avoid repeating meals.
+const SEED_HISTORY = [
+  {label:"Dec 7–11", dishes:["Ravioli","Pesto chicken bake","Mac & cheese","Chicken piccata","Sausage, peas & pasta"]},
+  {label:"Nov 30–Dec 4", dishes:["Chicken enchiladas","Chicken pesto pasta","Pot roast","Fajitas","Spaghetti & meatballs"]},
+  {label:"Nov 22–25", dishes:["Chicken pot pie","Baked ziti","Creamy lemon chicken","Chicken ziti broccoli"]},
+  {label:"Nov 15–19", dishes:["Chicken Caesar tacos","Spiedini","Burgers","Chicken chili"]},
+];
+
+const DOW = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+/* ============================ state ============================ */
+const KEY = "meal-planner-v1";
+const AVOID_WEEKS = 2;      // avoid dishes used within the last N logged weeks
+const MAX_PASTA = 2;        // most pasta nights per week
+
+function defaultState(){
+  return {
+    dishes: SEED_DISHES.map(d=>({...d, ing: d.ing.map(x=>({...x}))})),
+    staples: SEED_STAPLES.map(s=>({...s})),
+    history: SEED_HISTORY.map(h=>({...h})),
+    week: freshWeek(),
+    extras: [],
+    have: {},
+    store: "Supermarket",
+  };
+}
+function migrate(s){
+  if (!s || !s.dishes || !s.staples || !s.week) return null;
+  if (!s.store) s.store = "Supermarket";
+  if (!s.extras) s.extras = [];
+  if (!s.have) s.have = {};
+  // One-time reset: the grocery checkboxes were flipped (checked = buy). Old
+  // "already have" marks now read as "don't buy" and show struck-through, so
+  // clear them once and stamp a flag so real skips set afterward are kept.
+  if (!s.haveReset1){ s.have = {}; s.haveReset1 = true; }
+  return s;
+}
+function loadLocal(){
+  try { const raw = localStorage.getItem(KEY); if (raw){ const s = migrate(JSON.parse(raw)); if (s) return s; } } catch(e){}
+  return defaultState();
+}
+
+let state = loadLocal();
+
+// ---- shared-sync layer (Netlify Blobs via /api/state): one shared doc, both spouses ----
+let booted = false, saving = false, dirty = false, pendingRemote = null, readOnly = false;
+let lastSentJson = null, lastServerUpdatedAt = 0;
+let weather = null, weatherUpdated = null;   // { "YYYY-MM-DD": {hi,lo,cond,pop} }, from /api/weather
+
+function freshWeek(){
+  // default: Mon–Fri need dinner, weekend off
+  return {
+    label: thisWeekLabel(),
+    nights: DOW.map((d,i)=>({ day:d, mode: i<5 ? "dinner":"off", dishId:null, easy:false, special:"" }))
+  };
+}
+function thisWeekLabel(){
+  const now = new Date();
+  const dow = (now.getDay()+6)%7;           // 0 = Monday
+  const mon = new Date(now); mon.setDate(now.getDate()-dow);
+  const fri = new Date(mon); fri.setDate(mon.getDate()+4);
+  const m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `Week of ${m[mon.getMonth()]} ${mon.getDate()}–${fri.getDate()}`;
+}
+function isoLocal(d){ const y=d.getFullYear(), mo=String(d.getMonth()+1).padStart(2,"0"), da=String(d.getDate()).padStart(2,"0"); return `${y}-${mo}-${da}`; }
+function nextDateForDow(i){ const t=new Date(); t.setHours(0,0,0,0); const ti=(t.getDay()+6)%7; const d=new Date(t); d.setDate(t.getDate()+((i-ti+7)%7)); return d; }
+function fmtShort(d){ const m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return `${m[d.getMonth()]} ${d.getDate()}`; }
+
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  scheduleWrite();
+}
+function scheduleWrite(){
+  if (readOnly) return;
+  dirty = true;
+  clearTimeout(scheduleWrite._t);
+  scheduleWrite._t = setTimeout(flushWrite, 600);
+}
+async function flushWrite(){
+  if (saving || !dirty) return;
+  saving = true; dirty = false;
+  const snapshot = JSON.parse(JSON.stringify(state));
+  try {
+    const res = await fetch("/api/state", { method:"PUT", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ state: snapshot }) });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json();
+    lastSentJson = JSON.stringify(snapshot);
+    if (j.updatedAt) lastServerUpdatedAt = j.updatedAt;
+    setSync("Synced", "ok");
+  } catch(e){
+    dirty = true; setSync("Saving…", "");
+  } finally {
+    saving = false;
+    if (dirty){ clearTimeout(scheduleWrite._t); scheduleWrite._t = setTimeout(flushWrite, 1500); }
+  }
+}
+function setSync(label, cls){
+  const p = document.getElementById("syncpill");
+  if (p){ p.textContent = label; p.className = "syncpill" + (cls ? (" " + cls) : ""); }
+}
+function focusInField(){
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));
+}
+function rerenderCurrent(){
+  const v = location.hash.replace("#","") || "plan";
+  if (v==="plan") renderPlan();
+  else if (v==="meals") renderMeals();
+  else if (v==="staples") renderStaples();
+  else if (v==="grocery") renderGrocery();
+  const mc = $("#mealcount"); if (mc) mc.textContent = state.dishes.length;
+  const ss = $("#storeSel"); if (ss && ss.value !== state.store) ss.value = state.store;
+}
+// Adopt a snapshot from the shared store without clobbering someone mid-edit.
+function adoptRemote(data){
+  const s = migrate(data);
+  if (!s) return;
+  if (JSON.stringify(s) === JSON.stringify(state)) return;   // nothing actually changed
+  if (focusInField() || saving || dirty){ pendingRemote = s; return; }   // defer: don't clobber a local edit
+  state = s;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  rerenderCurrent();
+}
+document.addEventListener("focusout", ()=>{
+  setTimeout(()=>{ if (pendingRemote && !focusInField()){ const s = pendingRemote; pendingRemote = null; adoptRemote(s); } }, 60);
+}, true);
+
+async function loadState(){
+  try {
+    const res = await fetch("/api/state", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json();
+    booted = true;
+    if (j.state){
+      lastServerUpdatedAt = j.updatedAt || 0;
+      adoptRemote(j.state);
+      // Persist the one-time have-reset back to the shared store (so the other
+      // phone gets it too) if the server copy predates the flag.
+      if (!j.state.haveReset1){ dirty = true; flushWrite(); }
+      setSync("Synced", "ok");
+    } else {
+      // Empty shared store — seed it from our local starting state.
+      setSync("Synced", "ok");
+      dirty = true; flushWrite();
+    }
+  } catch(e){
+    setSync("Offline — this device", "");
+  }
+}
+async function pollState(){
+  if (saving || dirty || focusInField()) return;   // don't fight a local edit
+  try {
+    const res = await fetch("/api/state", { cache: "no-store" });
+    if (!res.ok) return;
+    const j = await res.json();
+    if (j.state && j.updatedAt && j.updatedAt !== lastServerUpdatedAt){
+      lastServerUpdatedAt = j.updatedAt;
+      adoptRemote(j.state);
+    }
+  } catch(e){ /* keep last view */ }
+}
+async function loadWeather(){
+  try {
+    const res = await fetch("/api/weather", { cache: "no-store" });
+    if (!res.ok) return;
+    const j = await res.json();
+    if (j && j.days){
+      weather = j.days; weatherUpdated = j.updated || null;
+      if ((location.hash.replace("#","") || "plan") === "plan" && !focusInField()) renderPlan();
+    }
+  } catch(e){ /* no weather */ }
+}
+async function initSync(){
+  setSync("Connecting…", "");
+  await loadState();
+  loadWeather();
+  setInterval(pollState, 15000);
+  setInterval(loadWeather, 30*60*1000);
+  window.addEventListener("focus", ()=>{ pollState(); loadWeather(); });
+}
+
+/* ============================ helpers ============================ */
+const $ = sel => document.querySelector(sel);
+const el = (tag, cls, html) => { const e=document.createElement(tag); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm = s => String(s).trim().toLowerCase();
+function dishById(id){ return state.dishes.find(d=>d.id===id) || null; }
+function brandify(name){
+  const b = BRAND_MAP[norm(name)];
+  return b ? `${name} (${b})` : name;
+}
+
+// Store + department order — list walks the store, flat, no section headers (Tyler's Nov 8 rule).
+const STORES = ["Budget grocer", "Supermarket", "Premium market"];
+const DEPT_ORDER = ["Produce","Bakery","Meat & Seafood","Dairy & Fridge","Pantry","Frozen","Household","Other"];
+function classify(name){
+  const n = norm(name);
+  const has = (...ks)=>ks.some(k=>n.includes(k));
+  if (has("frozen","ice cream")) return "Frozen";
+  if (has("bun","pita","tortilla","pie crust","bagel","naan") || (n.includes("bread") && !n.includes("breadcrumb"))) return "Bakery";
+  if (has("broth","soup","sauce","seasoning","paste","marinara","salsa","pesto","capers","dijon","mustard","honey","dressing","vinaigrette","ranch","caesar","breadcrumb","flour","oil","bean","rice","quinoa","pasta","ziti","spaghetti","noodle","jumbo shells","taco shell","hard taco","oats","cereal","chili","corn","diced tomato","alfredo","ketchup","pickle","olive","pepita","nut","crouton","stock","arborio","enchilada","tikka")) return "Pantry";
+  if (has("chicken","beef","bison","turkey","sausage","ham","steak","meatball","pork","lamb","roast","thigh","cutlet","breast","ground ")) return "Meat & Seafood";
+  if (has("milk","yogurt","smoothie","cheese","mozzarella","parmesan","ricotta","feta","swiss","cheddar","butter","cream","egg","pouch","danimal","tzatziki")) return "Dairy & Fridge";
+  if (has("lettuce","romaine","tomato","onion","garlic","lemon","lime","potato","carrot","broccoli","spinach","kale","cucumber","pepper","rosemary","parsley","ginger","salad greens","avocado","cilantro","scallion")) return "Produce";
+  if (has("paper","towel","detergent","soap","foil","wrap","cleaner","sponge","diaper","wipe","trash")) return "Household";
+  return "Other";
+}
+
+// Rough price estimates. Baseline ≈ US national average (anchored to BLS retail food prices,
+// Oct 2026: eggs $2.32/dz, milk $4.10/gal, chicken breast $4.10/lb, ground beef $6.76/lb).
+// Each value is a typical per-line cost for a family dinner, not a per-unit price.
+const STORE_MULT = { "Budget grocer": 0.82, "Supermarket": 0.95, "Premium market": 1.15 };
+const PRICE_RULES = [
+  // overrides that would otherwise collide with a protein/bread keyword
+  ["broth",2.0],["stock",2.0],["soup",1.5],["seasoning",1.25],["breadcrumb",2.0],
+  // proteins
+  ["chicken cutlet",7.0],["chicken thigh",6.0],["chicken breast",6.5],["whole chicken",8.0],
+  ["ground beef",8.5],["ground bison",11.0],["ground turkey",6.0],["ground chicken",6.0],
+  ["steak tip",18.0],["chuck roast",18.0],["pot roast",14.0],["roast",10.0],["steak",12.0],
+  ["italian sausage",6.0],["sausage",6.0],["deli ham",5.0],["meatball",7.0],["pork",7.0],["lamb",9.0],["bacon",7.0],["ham",5.0],
+  ["cutlet",7.0],["thigh",6.0],["breast",6.5],["chicken",6.5],["beef",8.5],["turkey",6.0],["bison",11.0],
+  // dairy
+  ["vanilla yogurt",9.0],["yogurt smoothie",8.5],["smoothie",8.5],["yogurt",5.0],
+  ["tommy pouch",7.0],["pouch",7.0],
+  ["cream cheese",3.0],["heavy cream",4.0],["sour cream",2.5],["cream",4.0],
+  ["mozzarella",4.0],["parmesan",5.0],["ricotta",4.0],["feta",4.0],["swiss",4.0],
+  ["mexican",3.75],["cheddar",4.0],["cheese slice",4.0],["cheese",4.0],
+  ["milk",5.0],["butter",4.5],["egg",2.5],["tzatziki",4.0],["caesar dressing",3.5],["ranch",3.5],
+  // bakery
+  ["burger bun",2.5],["bun",2.5],["pita",3.0],["tortilla",2.5],["pie crust",4.0],["bagel",3.5],["naan",3.5],["bread",3.0],
+  // produce
+  ["cherry tomato",3.5],["sweet potato",3.0],["baby potato",4.0],["potato",4.0],
+  ["romaine",2.5],["lettuce",2.5],["salad green",4.0],["tomato",2.0],
+  ["red onion",1.0],["onion",1.0],["garlic",1.0],["lemon",1.5],["lime",1.0],
+  ["carrot",2.0],["broccoli",3.0],["spinach",3.5],["kale",3.0],["cucumber",1.5],
+  ["bell pepper",4.0],["pepper",4.0],["rosemary",2.5],["parsley",2.5],["ginger",1.5],["avocado",1.5],
+  // pantry
+  ["marinara",3.0],["enchilada",2.5],["tikka",4.0],["pesto",4.0],["salsa",3.0],["buffalo sauce",3.5],["alfredo",3.0],
+  ["tomato paste",1.0],["diced tomato",1.25],["tomato sauce",1.5],
+  ["jumbo shell",2.0],["lasagna",2.0],["ziti",1.75],["spaghetti",1.75],["noodle",2.0],["pasta",1.75],
+  ["basmati",3.0],["arborio",3.0],["quinoa",4.0],["rice",3.0],
+  ["kidney bean",1.25],["black bean",1.25],["bean",1.25],["corn",1.0],
+  ["flour",3.0],["olive oil",7.0],["oil",5.0],["caper",3.0],["dijon",3.0],["mustard",3.0],["honey",4.0],
+  ["taco shell",2.5],["hard taco",2.5],["crouton",2.5],["pepita",5.0],["nut",5.0],
+  ["pickle",3.0],["ketchup",3.0],["vinaigrette",3.5],["dressing",3.5],["olive",4.0],["chili",1.25],
+  // frozen
+  ["frozen pea",1.5],["frozen",2.0],["ice cream",4.5],
+];
+function estPrice(name){
+  const n = norm(name);
+  for (const [k,p] of PRICE_RULES) if (n.includes(k)) return p;
+  return 4.0;
+}
+function recentNames(weeks){
+  const set = new Set();
+  state.history.slice(0, weeks).forEach(w => w.dishes.forEach(n => set.add(norm(n))));
+  return set;
+}
+function toast(msg, ms){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove("show"), ms || 1900);
+}
+// Errors stay up long enough to actually read (and tap away).
+function toastErr(msg){ toast(msg, 9000); }
+
+/* ============================ PLAN view ============================ */
+function renderPlan(){
+  $("#weeklbl").textContent = state.week.label;
+  const list = $("#nightlist"); list.innerHTML = "";
+  const recent = recentNames(AVOID_WEEKS);
+
+  // Shared autocomplete list of every dish in the library (pick-or-type on each night).
+  let dl = document.getElementById("dishoptions");
+  if (!dl){ dl = el("datalist"); dl.id = "dishoptions"; document.body.appendChild(dl); }
+  dl.innerHTML = "";
+  state.dishes.forEach(d=>{ const o = el("option"); o.value = d.name; dl.appendChild(o); });
+
+  state.week.nights.forEach((n, idx) => {
+    const node = el("div", "night" + (n.mode==="off"?" off":""));
+    const top = el("div", "night-top");
+
+    const dayBox = el("div", "night-day");
+    dayBox.appendChild(el("div","dow", esc(n.day)));
+    const nDate = nextDateForDow(idx);
+    dayBox.appendChild(el("div","date", fmtShort(nDate)));
+    top.appendChild(dayBox);
+
+    const mainBox = el("div", "night-main");
+
+    // mode row
+    const ctrl = el("div","night-controls");
+
+    const modeSel = el("select");
+    modeSel.style.flex = "none"; modeSel.style.width = "130px";
+    [["dinner","Dinner"],["off","Night off"],["special","Quick / no-cook"]].forEach(([v,lbl])=>{
+      const o = el("option", null, lbl); o.value = v; if(n.mode===v) o.selected = true; modeSel.appendChild(o);
+    });
+    modeSel.onchange = () => { n.mode = modeSel.value; if(n.mode!=="dinner") n.dishId=null; save(); renderPlan(); refreshGroceryBadge(); };
+    ctrl.appendChild(modeSel);
+
+    if (n.mode === "dinner") {
+      const sel = el("input","dishsel");
+      sel.type = "text";
+      sel.setAttribute("list", "dishoptions");
+      sel.setAttribute("autocomplete", "off");
+      sel.placeholder = "Pick or type a meal";
+      sel.value = (dishById(n.dishId) || {}).name || "";
+      sel.onchange = () => assignMeal(n, sel.value);
+      ctrl.appendChild(sel);
+
+      const suggestBtn = el("button","btn sm","Suggest");
+      suggestBtn.onclick = () => { suggestNight(idx); };
+      ctrl.appendChild(suggestBtn);
+
+      const newBtn = el("button","btn sm","＋ New");
+      newBtn.title = "Add a meal by name or recipe link";
+      newBtn.onclick = () => { newMealFor = (newMealFor === idx ? null : idx); renderPlan(); };
+      ctrl.appendChild(newBtn);
+
+      if (n.dishId){
+        const clearBtn = el("button","btn sm","✕");
+        clearBtn.title = "Clear this night";
+        clearBtn.setAttribute("aria-label","Clear this night");
+        clearBtn.onclick = () => assignMeal(n, "");
+        ctrl.appendChild(clearBtn);
+      }
+
+      const easyLbl = el("label","toggle");
+      const cb = el("input"); cb.type="checkbox"; cb.checked=n.easy;
+      cb.onchange = ()=>{ n.easy = cb.checked; save(); };
+      easyLbl.appendChild(cb); easyLbl.appendChild(document.createTextNode("easy night"));
+      ctrl.appendChild(easyLbl);
+
+      mainBox.appendChild(ctrl);
+
+      // "＋ New" panel: type a meal name, or paste a recipe link.
+      if (newMealFor === idx){
+        const panel = el("div","newmeal");
+        const inp = el("input"); inp.type="text";
+        inp.placeholder = "Meal name, or paste a recipe link";
+        inp.autocomplete = "off";
+        const go = el("button","btn primary sm","Add");
+        const cancel = el("button","btn sm","Cancel");
+        const submit = ()=>{ const v = inp.value.trim(); if (v) addMealToNight(idx, v); };
+        go.onclick = submit;
+        cancel.onclick = ()=>{ newMealFor = null; renderPlan(); };
+        inp.addEventListener("keydown", e=>{
+          if (e.key === "Enter"){ e.preventDefault(); submit(); }
+          if (e.key === "Escape"){ newMealFor = null; renderPlan(); }
+        });
+        panel.appendChild(inp); panel.appendChild(go); panel.appendChild(cancel);
+        mainBox.appendChild(panel);
+        mainBox.appendChild(el("div","special-note","A name goes and finds a well-rated recipe · a link reads that exact page."));
+        setTimeout(()=>inp.focus(), 0);
+      }
+
+      // flags: recent repeat + pasta adjacency
+      const d = dishById(n.dishId);
+      if (d) {
+        const tagwrap = el("div", null); tagwrap.style.display="flex"; tagwrap.style.gap="6px"; tagwrap.style.flexWrap="wrap";
+        if (d.fav) tagwrap.appendChild(el("span","tag fav","★ kid-approved"));
+        if (d.easy) tagwrap.appendChild(el("span","tag easy","⚡ easy"));
+        if (d.pasta) tagwrap.appendChild(el("span","tag pasta","pasta"));
+        if (tagwrap.children.length) mainBox.appendChild(tagwrap);
+
+        if (recent.has(norm(d.name))) {
+          const wk = state.history.find(w=>w.dishes.some(x=>norm(x)===norm(d.name)));
+          mainBox.appendChild(el("div","flag warn", `<b>Had this recently</b> &nbsp;·&nbsp; ${esc(wk?wk.label:"lately")}`));
+        }
+        // pasta adjacency
+        if (d.pasta) {
+          const prev = state.week.nights[idx-1], next = state.week.nights[idx+1];
+          const adj = [prev,next].some(m=>m && m.mode==="dinner" && dishById(m.dishId) && dishById(m.dishId).pasta);
+          if (adj) mainBox.appendChild(el("div","flag pasta", `<b>Pasta two nights running</b> &nbsp;·&nbsp; you usually space these out`));
+        }
+      }
+    } else if (n.mode === "special") {
+      const inp = el("input"); inp.type="text"; inp.placeholder="e.g. Just mac & cheese, leftovers, breakfast-for-dinner";
+      inp.value = n.special || "";
+      inp.oninput = ()=>{ n.special = inp.value; save(); };
+      ctrl.appendChild(inp);
+      mainBox.appendChild(ctrl);
+      mainBox.appendChild(el("div","special-note","Nothing added to the grocery list for this night."));
+    } else {
+      mainBox.appendChild(ctrl);
+    }
+
+    const w = weather && weather[isoLocal(nDate)];
+    if (w){
+      const parts = [];
+      if (w.hi != null) parts.push(Math.round(w.hi) + "°" + (w.lo != null ? " / " + Math.round(w.lo) + "°" : ""));
+      if (w.cond) parts.push(String(w.cond));
+      if (w.pop != null && w.pop >= 20) parts.push(w.pop + "% rain");
+      const wx = el("div","wx"); wx.textContent = parts.join("  ·  ");
+      mainBox.appendChild(wx);
+    }
+
+    top.appendChild(mainBox);
+    node.appendChild(top);
+    list.appendChild(node);
+  });
+
+  // pasta count hint
+  const pastaN = state.week.nights.filter(n=>n.mode==="dinner" && dishById(n.dishId)?.pasta).length;
+  $("#planhint").textContent = pastaN>MAX_PASTA
+    ? `That's ${pastaN} pasta nights this week — more than your usual ${MAX_PASTA}.`
+    : "Tip: “Suggest the week” fills the empty nights, skipping anything from the last two weeks.";
+}
+
+// Assign a meal to a night from the plan: match an existing dish, or create a new
+// library dish (and Claude-fill it) so anything typed here is saved to Meals.
+function assignMeal(n, raw){
+  const val = String(raw || "").trim();
+  if (!val){ n.dishId = null; save(); renderPlan(); refreshGroceryBadge(); return; }
+  let dish = state.dishes.find(d=>norm(d.name) === norm(val));
+  if (dish){
+    n.dishId = dish.id; save(); renderPlan(); refreshGroceryBadge();
+    return;
+  }
+  const id = "d"+Date.now().toString(36);
+  dish = {
+    id, name: val, cat: guessCat(val),
+    pasta: /pasta|ziti|spaghetti|lasagna|noodle|shells|ravioli|penne|mac|carbonara|gnocchi/.test(norm(val)),
+    easy:false, fav:false, ing:[]
+  };
+  state.dishes.unshift(dish);
+  n.dishId = dish.id;
+  save(); renderPlan(); refreshGroceryBadge();
+  generateIngredients(dish);   // fill ingredients via Claude so the grocery list works
+}
+
+// "+ New" on a night: a plain name reuses assignMeal (finds an existing dish or
+// creates one and auto-fills); a URL creates a placeholder dish and reads the page.
+function addMealToNight(idx, raw){
+  const v = String(raw || "").trim();
+  if (!v) return;
+  const n = state.week.nights[idx];
+  if (!n || n.mode !== "dinner") return;
+  newMealFor = null;
+  if (!/^https?:\/\/\S+$/i.test(v)){ assignMeal(n, v); return; }
+  const id = "d"+Date.now().toString(36);
+  const dish = { id, name:"Loading recipe\u2026", cat:"Other", pasta:false, easy:false, fav:false, ing:[] };
+  state.dishes.unshift(dish);
+  n.dishId = id;
+  save(); renderPlan(); refreshGroceryBadge();
+  generateIngredients(dish, null, v);
+}
+
+function suggestNight(idx){
+  const n = state.week.nights[idx];
+  if (n.mode !== "dinner") return;
+  const used = usedThisWeek(idx);
+  const recent = recentNames(AVOID_WEEKS);
+  const pick = pickDish({ idx, used, recent, easy:n.easy });
+  if (!pick) { toast("Out of fresh ideas — everything's been on lately!"); return; }
+  n.dishId = pick.id; save(); renderPlan(); refreshGroceryBadge();
+}
+
+function suggestWeek(){
+  const recent = recentNames(AVOID_WEEKS);
+  state.week.nights.forEach((n, idx) => {
+    if (n.mode !== "dinner" || n.dishId) return;   // keep what's already chosen
+    const used = usedThisWeek(idx);
+    const pick = pickDish({ idx, used, recent, easy:n.easy });
+    if (pick) n.dishId = pick.id;
+  });
+  save(); renderPlan(); refreshGroceryBadge();
+  toast("Filled the open nights");
+}
+
+function usedThisWeek(exceptIdx){
+  const s = new Set();
+  state.week.nights.forEach((n,i)=>{ if(i!==exceptIdx && n.mode==="dinner" && n.dishId) s.add(n.dishId); });
+  return s;
+}
+
+function pickDish({ idx, used, recent, easy }){
+  const prev = state.week.nights[idx-1], next = state.week.nights[idx+1];
+  const neighborPasta = [prev,next].some(m=>m && m.mode==="dinner" && dishById(m.dishId)?.pasta);
+  const pastaCount = state.week.nights.filter(n=>n.mode==="dinner" && dishById(n.dishId)?.pasta).length;
+
+  const ok = d => !used.has(d.id)
+    && !recent.has(norm(d.name))
+    && !(d.pasta && (neighborPasta || pastaCount>=MAX_PASTA));
+
+  let pool = state.dishes.filter(ok);
+  if (!pool.length) pool = state.dishes.filter(d=>!used.has(d.id) && !recent.has(norm(d.name)));  // relax pasta rule
+  if (!pool.length) pool = state.dishes.filter(d=>!used.has(d.id));                                // relax recency
+  if (!pool.length) return null;
+
+  if (easy) { const e = pool.filter(d=>d.easy); if(e.length) pool = e; }
+  const favs = pool.filter(d=>d.fav);
+  if (favs.length && Math.random()<0.55) pool = favs;    // lean toward kid-approved
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function finalizeWeek(){
+  const dishes = [];
+  state.week.nights.forEach(n=>{
+    if (n.mode==="dinner" && n.dishId) { const d=dishById(n.dishId); if(d) dishes.push(d.name); }
+    else if (n.mode==="special" && n.special) dishes.push(n.special);
+  });
+  if (!dishes.length) { toast("Nothing planned to log yet"); return; }
+  state.history.unshift({ label: state.week.label.replace(/^Week of /,""), dishes });
+  state.history = state.history.slice(0, 8);
+  state.week = freshWeek();
+  state.extras = [];
+  save(); renderPlan(); renderGrocery();
+  toast("Logged — rotation updated, fresh week started");
+}
+
+/* ============================ MEALS view ============================ */
+let openDish = null;
+let newMealFor = null;   // night index whose "+ New" panel is open
+function renderMeals(){
+  $("#mealcount").textContent = state.dishes.length;
+  const body = $("#mealsbody"); body.innerHTML = "";
+  CATS.forEach(cat=>{
+    const inCat = state.dishes.filter(d=>d.cat===cat);
+    if (!inCat.length) return;
+    const block = el("div","catblock");
+    block.appendChild(el("h3", null, `${esc(cat)} <span class="n">${inCat.length}</span>`));
+    inCat.forEach(d=>{
+      const row = el("div","dishrow");
+      const star = el("button","star"+(d.fav?" on":""), d.fav?"★":"☆");
+      star.title = "Kid-approved";
+      star.onclick = ()=>{ d.fav=!d.fav; save(); renderMeals(); };
+      row.appendChild(star);
+
+      const name = el("div","dname");
+      name.innerHTML = esc(d.name);
+      if (d.easy) name.appendChild(el("span","tag easy","⚡"));
+      if (d.pasta) name.appendChild(el("span","tag pasta","pasta"));
+      name.onclick = ()=>{ openDish = (openDish===d.id?null:d.id); renderMeals(); };
+      row.appendChild(name);
+
+      row.appendChild(el("div","dmeta", `${d.ing.length} ingredients`));
+
+      const edit = el("button","btn ghost sm", openDish===d.id?"Close":"Edit");
+      edit.onclick = ()=>{ openDish = (openDish===d.id?null:d.id); renderMeals(); };
+      row.appendChild(edit);
+      block.appendChild(row);
+
+      if (openDish===d.id) block.appendChild(ingredientEditor(d));
+    });
+    body.appendChild(block);
+  });
+}
+
+function ingredientEditor(d){
+  const wrap = el("div","ingredit");
+  d.ing.forEach((ing, i)=>{
+    const r = el("div","ing");
+    const nm = el("input","i-name"); nm.type="text"; nm.value=ing.item; nm.placeholder="Ingredient";
+    nm.oninput = ()=>{ ing.item=nm.value; save(); };
+    const qt = el("input","i-qty"); qt.type="text"; qt.value=ing.qty; qt.placeholder="Qty";
+    qt.oninput = ()=>{ ing.qty=qt.value; save(); };
+    const x = el("button","btn ghost sm x","✕");
+    x.onclick = ()=>{ d.ing.splice(i,1); save(); renderMeals(); };
+    r.appendChild(nm); r.appendChild(qt); r.appendChild(x);
+    wrap.appendChild(r);
+  });
+  const add = el("button","btn sm","+ Ingredient");
+  add.onclick = ()=>{ d.ing.push({item:"",qty:""}); save(); renderMeals(); };
+  wrap.appendChild(add);
+  const gen = el("button","btn sm","✨ Fill ingredients");
+  gen.style.marginLeft="8px";
+  gen.onclick = ()=> generateIngredients(d, gen);
+  wrap.appendChild(gen);
+  const del = el("button","btn sm danger","Delete dish");
+  del.style.marginLeft="8px";
+  del.onclick = ()=>{ if(confirmDish(d)) { state.dishes = state.dishes.filter(x=>x.id!==d.id); openDish=null; save(); renderMeals(); renderPlan(); } };
+  wrap.appendChild(del);
+  return wrap;
+}
+function confirmDish(d){ return window.confirm ? true : true; } // sandbox blocks confirm(); delete directly
+
+function guessCat(name){
+  const n = norm(name);
+  if (/chicken/.test(n)) return "Chicken";
+  if (/beef|burger|steak|bison|pot roast|meatball|lamb|turkey|pork/.test(n)) return "Beef / Turkey";
+  if (/pasta|ziti|spaghetti|lasagna|noodle|shells|ravioli|penne|mac|alfredo|carbonara|gnocchi/.test(n)) return "Pasta / Italian";
+  if (/salad|bowl|kale|greek/.test(n)) return "Salads / Bowls";
+  return "Other";
+}
+function addNamedDish(){
+  const raw = $("#newDishName").value.trim();
+  if (!raw) return;
+  // Paste a recipe link and we read that page; type a name and we go find a
+  // well-rated recipe for it.
+  const isUrl = /^https?:\/\/\S+$/i.test(raw);
+  const name = isUrl ? "Loading recipe…" : raw;
+  const id = "d"+Date.now().toString(36);
+  const dish = {
+    id, name, cat: guessCat(name),
+    pasta: /pasta|ziti|spaghetti|lasagna|noodle|shells|ravioli|penne|mac|carbonara|gnocchi/.test(norm(name)),
+    easy:false, fav:false, ing:[]
+  };
+  state.dishes.unshift(dish);
+  $("#newDishName").value = "";
+  openDish = id; save(); renderMeals();
+  generateIngredients(dish, null, isUrl ? raw : "");
+}
+
+// Ask Claude (on the viewer's account) for a dish's standard grocery ingredients.
+async function generateIngredients(dish, btn, url){
+  const label = btn ? btn.textContent : null;
+  if (btn){ btn.disabled = true; btn.textContent = "Thinking…"; }
+  toast(url ? "Reading that recipe…" : "Finding a well-rated recipe for " + dish.name + "…");
+  try {
+    const res = await fetch("/api/ingredients", {
+      method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ dish: dish.name, url: url || "" })
+    });
+    if (res.status === 501){ toastErr("Auto-fill isn't configured — add ingredients below"); return; }
+    const j = await res.json().catch(()=>({}));
+    const list = Array.isArray(j.ingredients) ? j.ingredients : [];
+    if (list.length){
+      dish.ing = list.filter(x=>x && x.item).map(x=>({ item:String(x.item).slice(0,80), qty:String(x.qty||"").slice(0,30) }));
+      if (Array.isArray(j.steps) && j.steps.length) dish.recipe = j.steps.join("\n");
+      if (j.source && (j.source.url || j.source.title)) dish.src = j.source;
+      // A link tells us the dish's real name better than the placeholder does.
+      if (url && j.source && j.source.title && (dish.name === "Loading recipe…" || /^https?:\/\//i.test(dish.name))){
+        dish.name = j.source.title;
+        dish.cat = guessCat(dish.name);
+        dish.pasta = /pasta|ziti|spaghetti|lasagna|noodle|shells|ravioli|penne|mac|carbonara|gnocchi/.test(norm(dish.name));
+      }
+      save(); renderMeals(); if (!focusInField()) renderPlan(); refreshGroceryBadge();
+      const rt = j.source && j.source.rating ? " · " + j.source.rating : "";
+      if (j.degraded) toast(dish.ing.length + " ingredients added for " + dish.name + " — " + j.degraded, 6000);
+      else toast(dish.ing.length + " ingredients added for " + dish.name + rt);
+    } else {
+      toastErr(j.error ? ("Auto-fill: " + j.error) : "Couldn't fetch that recipe — add ingredients below");
+    }
+  } catch(e){
+    toastErr("Couldn't fetch that recipe — add ingredients below");
+  } finally {
+    if (btn){ btn.disabled = false; btn.textContent = label || "✨ Fill ingredients"; }
+  }
+}
+
+/* ============================ STAPLES view ============================ */
+function renderStaples(){
+  const body = $("#staplesbody"); body.innerHTML = "";
+  state.staples.forEach((s,i)=>{
+    const row = el("div","staprow");
+    const on = el("input","s-on"); on.type="checkbox"; on.checked=s.on;
+    on.onchange = ()=>{ s.on=on.checked; save(); refreshGroceryBadge(); };
+    const nm = el("input","s-name"); nm.type="text"; nm.value=brandify(s.name);
+    nm.title = "Brand shown automatically where we know it";
+    nm.oninput = ()=>{ s.name = nm.value.replace(/\s*\([^)]*\)\s*$/,""); save(); };
+    const qt = el("input","s-qty"); qt.type="text"; qt.value=s.qty; qt.placeholder="Qty";
+    qt.oninput = ()=>{ s.qty=qt.value; save(); };
+    const x = el("button","btn ghost sm","✕");
+    x.onclick = ()=>{ state.staples.splice(i,1); save(); renderStaples(); refreshGroceryBadge(); };
+    row.appendChild(on); row.appendChild(nm); row.appendChild(qt); row.appendChild(x);
+    body.appendChild(row);
+  });
+}
+function addStaple(){
+  const name = $("#newStapleName").value.trim();
+  if (!name) return;
+  state.staples.push({ id:"st"+Date.now().toString(36), name, qty:$("#newStapleQty").value.trim(), on:true });
+  $("#newStapleName").value=""; $("#newStapleQty").value="";
+  save(); renderStaples(); refreshGroceryBadge();
+}
+
+/* ============================ GROCERY view ============================ */
+function buildGrocery(){
+  // one flat list, each item tagged with its department, walked in store order
+  const map = new Map(); // norm name -> {name, qtys:Set, srcs:Set, dept}
+  function push(name, qty, src){
+    const k = norm(name);
+    if (!map.has(k)) map.set(k, { name, qtys:new Set(), srcs:new Set(), dept: classify(name) });
+    const rec = map.get(k);
+    if (qty) rec.qtys.add(qty);
+    rec.srcs.add(src);
+  }
+  state.staples.filter(s=>s.on).forEach(s=> push(brandify(s.name), s.qty, "Weekly staple"));
+  state.week.nights.forEach(n=>{
+    if (n.mode==="dinner" && n.dishId){
+      const d = dishById(n.dishId);
+      if (d) d.ing.forEach(ing=> push(brandify(ing.item), ing.qty, d.name));
+    }
+  });
+  state.extras.forEach(e=> push(e, "", "Extra"));
+
+  const items = [...map.values()].map(rec=>({
+    name: rec.name,
+    qty: [...rec.qtys].join(" + "),
+    dept: rec.dept,
+    price: estPrice(rec.name),
+    srcs: [...rec.srcs],
+    isExtra: rec.srcs.length===1 && rec.srcs[0]==="Extra",
+  }));
+  items.sort((a,b)=> (DEPT_ORDER.indexOf(a.dept)-DEPT_ORDER.indexOf(b.dept)) || a.name.localeCompare(b.name));
+  return items;
+}
+
+function renderGrocery(){
+  const items = buildGrocery();
+  const body = $("#grocerybody"); body.innerHTML = "";
+  if (!items.length){
+    body.appendChild(el("div","empty",'<span class="big">Nothing on the list yet</span>Plan some dinners or switch a staple on.'));
+    $("#grocCount").textContent = "";
+    return;
+  }
+  const mult = STORE_MULT[state.store] || 1;
+  const card = el("div","card");
+  let toBuy = 0, total = 0;
+  items.forEach(it=>{
+    const have = !!state.have[norm(it.name)];
+    const applied = it.price * mult;
+    if (!have) { toBuy++; total += applied; }
+    const row = el("div","grocitem"+(have?" have":""));
+    const cb = el("input"); cb.type="checkbox"; cb.checked=!have; cb.title="Checked = buy · uncheck to skip";
+    cb.onchange = ()=>{ if(cb.checked) delete state.have[norm(it.name)]; else state.have[norm(it.name)]=true; save(); renderGrocery(); };
+    const main = el("div","gi-main");
+    const nameRow = el("div","gi-name");
+    nameRow.appendChild(document.createTextNode(it.name + " "));
+    nameRow.appendChild(el("span","dept-chip", esc(it.dept)));
+    main.appendChild(nameRow);
+    const srcTxt = it.srcs.filter(s=>s!=="Extra").join(", ") || "Added";
+    main.appendChild(el("div","gi-src", esc(srcTxt)));
+    row.appendChild(cb); row.appendChild(main);
+    const right = el("div","gi-right");
+    if (it.qty) right.appendChild(el("div","gi-qty", esc(it.qty)));
+    right.appendChild(el("div","gi-price", "~$"+applied.toFixed(2)));
+    row.appendChild(right);
+    if (it.isExtra){
+      const x=el("button","btn ghost sm","✕");
+      x.onclick=()=>{ state.extras = state.extras.filter(e=>norm(e)!==norm(it.name)); save(); renderGrocery(); };
+      row.appendChild(x);
+    }
+    card.appendChild(row);
+  });
+  body.appendChild(card);
+  body.appendChild(el("p","hint","Prices are rough estimates from national averages (BLS, Oct 2026), adjusted for the store — real prices vary."));
+  $("#grocCount").textContent = `~$${Math.round(total)} est · ${toBuy} to buy · ${esc(state.store)}`;
+}
+
+function refreshGroceryBadge(){ if ($("#view-grocery").classList.contains("active")) renderGrocery(); }
+
+function addExtra(){
+  const v = $("#newExtra").value.trim();
+  if (!v) return;
+  if (!state.extras.some(e=>norm(e)===norm(v))) state.extras.push(v);
+  $("#newExtra").value="";
+  save(); renderGrocery();
+}
+
+function copyList(){
+  const mult = STORE_MULT[state.store] || 1;
+  const items = buildGrocery().filter(it=>!state.have[norm(it.name)]);
+  const lines = [`Grocery list — ${state.store}`, ""];
+  let total = 0;
+  items.forEach(it=>{ total += it.price*mult; lines.push(`- ${it.name}${it.qty?`  (${it.qty})`:""}  ·  ${it.dept}`); });
+  lines.push("", `Estimated total: ~$${Math.round(total)} (rough national-average estimate)`);
+  const text = items.length ? lines.join("\n") : "(nothing to buy — it's all checked off)";
+  navigator.clipboard?.writeText(text).then(
+    ()=>toast("List copied — paste into " + state.store),
+    ()=>{ fallbackCopy(text); }
+  );
+}
+function fallbackCopy(text){
+  const ta = el("textarea"); ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); toast("List copied"); }catch(e){ toast("Couldn't copy — select & copy manually"); }
+  document.body.removeChild(ta);
+}
+
+/* ============================ nav ============================ */
+const VIEWS = ["plan","meals","staples","grocery"];
+function switchView(v){
+  if (!VIEWS.includes(v)) v = "plan";
+  document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected", t.dataset.view===v));
+  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("active", s.id==="view-"+v));
+  if (location.hash.replace("#","")!==v) history.replaceState(null,"","#"+v);
+  if (v==="plan") renderPlan();
+  if (v==="meals") renderMeals();
+  if (v==="staples") renderStaples();
+  if (v==="grocery") renderGrocery();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".tab").forEach(t=> t.onclick = ()=>switchView(t.dataset.view));
+window.addEventListener("hashchange", ()=>switchView(location.hash.replace("#","")));
+
+$("#suggestWeek").onclick = suggestWeek;
+
+// Logging the week clears it — guard it behind a confirming second tap so it's never accidental.
+let finalizeArmed = false;
+function onFinalize(){
+  const btn = $("#finalizeWeek");
+  if (!finalizeArmed){
+    finalizeArmed = true;
+    btn.textContent = "Tap again to log & clear";
+    btn.classList.add("danger");
+    toast("This archives the week and starts a fresh, empty one");
+    clearTimeout(onFinalize._t);
+    onFinalize._t = setTimeout(()=>{ finalizeArmed=false; btn.textContent="Log week & start next"; btn.classList.remove("danger"); }, 4500);
+    return;
+  }
+  finalizeArmed = false;
+  btn.textContent = "Log week & start next"; btn.classList.remove("danger");
+  finalizeWeek();
+}
+$("#finalizeWeek").onclick = onFinalize;
+
+let clearArmed = false;
+function onClearWeek(){
+  const btn = $("#clearWeek");
+  if (!clearArmed){
+    clearArmed = true;
+    btn.textContent = "Tap again to clear";
+    btn.classList.add("danger");
+    toast("Clears this week's picked meals — your Meals library and history stay put");
+    clearTimeout(onClearWeek._t);
+    onClearWeek._t = setTimeout(()=>{ clearArmed=false; btn.textContent="Clear week"; btn.classList.remove("danger"); }, 4500);
+    return;
+  }
+  clearArmed = false;
+  btn.textContent = "Clear week"; btn.classList.remove("danger");
+  state.week.nights.forEach(n=>{ n.dishId=null; n.easy=false; n.special=""; });
+  save(); renderPlan(); refreshGroceryBadge();
+  toast("Week cleared");
+}
+$("#clearWeek").onclick = onClearWeek;
+
+// Write this week's dinners onto the Skylight MEAL CALENDAR (frame shows
+// "Tue — Chicken Tacos"). Never touches the grocery list.
+async function saveMenuToSkylight(){
+  const meals = [];
+  state.week.nights.forEach((n, idx)=>{
+    if (n.mode !== "dinner" || !n.dishId) return;
+    const d = dishById(n.dishId);
+    if (!d) return;
+    const parts = [];
+    if (d.ing && d.ing.length) parts.push("Ingredients:\n" + d.ing.map(i=>"- " + [i.qty, i.item].filter(Boolean).join(" ")).join("\n"));
+    if (d.recipe) parts.push("Instructions:\n" + d.recipe);
+    if (d.src && d.src.url) parts.push("Source: " + d.src.url);
+    const desc = parts.length ? parts.join("\n\n") : undefined;
+    meals.push({ date: isoLocal(nextDateForDow(idx)), name: d.name, description: desc });
+  });
+  if (!meals.length){ toast("No dinners picked yet"); return; }
+  const btn = $("#pushMeals"); const lbl = btn.textContent;
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const res = await fetch("/api/skylight-meals", {
+      method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ meals })
+    });
+    const j = await res.json().catch(()=>({}));
+    if (!res.ok){ toastErr(j.error ? ("Skylight: " + j.error) : "Save failed — try again"); }
+    else { toast("Saved " + j.savedCount + " to the Skylight menu" + (j.skippedCount ? (" · " + j.skippedCount + " already there") : "")); }
+  } catch(e){
+    toastErr("Save failed — check your connection");
+  } finally { btn.disabled = false; btn.textContent = lbl; }
+}
+$("#pushMeals").onclick = saveMenuToSkylight;
+$("#addDishBtn").onclick = addNamedDish;
+$("#newDishName").addEventListener("keydown", e=>{ if(e.key==="Enter") addNamedDish(); });
+$("#addStaple").onclick = addStaple;
+$("#newStapleName").addEventListener("keydown", e=>{ if(e.key==="Enter") addStaple(); });
+$("#addExtra").onclick = addExtra;
+$("#newExtra").addEventListener("keydown", e=>{ if(e.key==="Enter") addExtra(); });
+$("#copyList").onclick = copyList;
+
+async function pushToSkylight(){
+  const items = buildGrocery().filter(it=>!state.have[norm(it.name)]).map(it=>({ label: it.name, qty: it.qty }));
+  if (!items.length){ toast("Nothing to push — it's all checked off"); return; }
+  const btn = $("#pushSkylight"); const lbl = btn.textContent;
+  btn.disabled = true; btn.textContent = "Pushing…";
+  try {
+    const res = await fetch("/api/skylight-push", {
+      method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ items })
+    });
+    const j = await res.json().catch(()=>({}));
+    if (!res.ok){ toastErr(j.error ? ("Skylight: " + j.error) : "Push failed — try again"); }
+    else { toast("Added " + j.addedCount + " to Skylight" + (j.skippedCount ? (" · " + j.skippedCount + " already there") : "") + " — open Skylight to Order"); }
+  } catch(e){
+    toastErr("Push failed — check your connection");
+  } finally { btn.disabled = false; btn.textContent = lbl; }
+}
+$("#pushSkylight").onclick = pushToSkylight;
+
+const storeSel = $("#storeSel");
+STORES.forEach(s=>{ const o=el("option",null,esc(s)); o.value=s; if(state.store===s) o.selected=true; storeSel.appendChild(o); });
+storeSel.onchange = ()=>{ state.store = storeSel.value; save(); renderGrocery(); toast("Shopping at " + state.store); };
+
+switchView(location.hash.replace("#","") || "plan");
+$("#mealcount").textContent = state.dishes.length;
+
+// Connect to the shared store so everyone in the household sees one synced planner.
+// Falls back to this-device-only if the store isn't available for a viewer.
+initSync();
+</script>
+</body>
+</html>
