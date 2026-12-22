@@ -9,6 +9,12 @@ calendar so the frame on the wall reads "Tue — Chicken Tacos".
 No build step, no framework, no database to run. One HTML file plus a handful of
 serverless functions.
 
+> **Screenshot:** _add a phone screenshot or short GIF of the weekly plan and the
+> grocery list here_
+
+**Who it's for:** households that plan dinners on a Sunday, shop once a week,
+and want everyone to see the same list without a shared app account.
+
 ## What it does
 
 - **Plan the week** — pick a dinner per night from your dish library, mark "easy
@@ -22,6 +28,22 @@ serverless functions.
   recipe, or paste a recipe URL and it reads that exact page.
 - **Weather per night** — so you know which evening is a good one to grill.
 - **Shared, live** — state syncs through Netlify Blobs; two phones stay in step.
+
+## Adapt it to your household
+
+Most of what's personal lives in a few places, so you can make it yours in
+about 15 minutes:
+
+1. **Stores:** edit `STORES` and `STORE_MULT` in `public/index.html` to list the
+   places you shop.
+2. **Dishes:** replace the starter dish library in the Meals tab with your own
+   family favorites.
+3. **Staples:** update the weekly staples so they match what you always run out
+   of.
+4. **Location:** set `WEATHER_LAT` / `WEATHER_LON` (or the Xweather variables)
+   for your area.
+5. **Skylight (optional):** skip this entirely if you don't use a Skylight frame.
+   The planner and grocery list work on their own.
 
 ## Recipe import, in detail
 
